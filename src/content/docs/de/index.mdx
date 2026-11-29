@@ -1,9 +1,9 @@
 ---
 title: Kasmin
-description: "Kids' Summer camp Admin – Open-Source-Verwaltung für Kindersommerlager."
+description: "Kids' Summer camp Admin – Open-Source-Vereinsverwaltung für Vereine mit Veranstaltungen, besonders Kinder- und Jugendlager."
 template: splash
 hero:
-  tagline: "Kids' Summer camp Admin – Open-Source-Verwaltung für Kindersommerlager: Familien, Anmeldungen, Wartelisten, Sicherheitsblätter, Rechnungen und Aussendungen, mit starkem Fokus auf Automatisierung."
+  tagline: "Kids' Summer camp Admin – Open-Source-Vereinsverwaltung für Vereine mit Veranstaltungen, besonders Kinder- und Jugendlager: Personen und Mitgliedschaften, Anmeldungen, Wartelisten, Sicherheitsblätter, Rechnungen, Buchhaltung und Aussendungen, mit starkem Fokus auf Automatisierung."
   image:
     file: ../../../assets/logo-light.svg
   actions:
@@ -21,13 +21,20 @@ import { Card, CardGrid, Aside } from '@astrojs/starlight/components';
 <Aside type="caution" title="In Entwicklung – noch nicht verwenden">
 Kasmin ist in Entwicklung und sollte noch nicht verwendet werden. Eine erste Version, die sich für Tests und den
 Echtbetrieb eignet, ist spätestens für Jänner 2027 geplant; ab welcher Version das gilt, steht dann im
-[README](https://github.com/kasmin-org/kasmin#readme). Version 1.0 folgt nach einem ganzen Jahr im Echtbetrieb.
+[README](https://github.com/kasmin-org/kasmin#readme). Version 1.0 folgt nach einem ganzen Jahr im Echtbetrieb. Kasmin kommt ohne jede Gewährleistung – siehe den
+[Haftungsausschluss](/de/imprint/#haftungsausschluss).
 </Aside>
 
 <CardGrid stagger>
-	<Card title="Familienkonten" icon="seti:folder">
-		Erziehungsberechtigte verwalten ihre Kinder und deren Daten selbst. Geschwister gehören zu einer Familie;
-		Notfallkontakte werden einmal für die ganze Familie eingetragen.
+	<Card title="Erziehungsberechtigte und Kinder" icon="seti:folder">
+		Erziehungsberechtigte verwalten ihre Kinder und deren Daten selbst; eine:r von ihnen zahlt. Wer über Kinder und
+		Erziehungsberechtigte verbunden ist, gilt für den Geschwisterrabatt als eine Familie. Vereine ohne Kinder schalten
+		das ab.
+	</Card>
+	<Card title="Mitglieder und ihre Daten" icon="open-book">
+		Mitgliedschaften mit Beitrittsgebühr und Jahresbeiträgen, eigene Stammdatenfelder wie die Mitgliedsnummer, ein
+		Newsletter mit An- und Abmeldung, Rollen über Gruppen. Jede Person mit bestätigter E-Mail-Adresse pflegt ihre
+		eigenen Daten.
 	</Card>
 	<Card title="Anmelden ohne Passwort" icon="approve-check">
 		Einmal-Anmeldelinks und Codes per E-Mail. Administrative Rollen nutzen zusätzlich einen zweiten Faktor.
