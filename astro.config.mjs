@@ -35,9 +35,10 @@ export default defineConfig({
 					{ slug: 'screenshots' },
 					{ slug: 'imprint' },
 				] },
-				...versions.filter((v) => !v.alias).map((v) => ({
-					label: `Documentation ${v.label}`,
-					translations: { de: `Dokumentation ${v.label}` },
+				// One group per exported version; src/components/Sidebar.astro shows only the one of the open page.
+				...versions.map((v) => ({
+					label: `Documentation ${v.slug}`,
+					translations: { de: `Dokumentation ${v.slug}` },
 					collapsed: !v.current,
 					items: [{ autogenerate: { directory: `docs/${v.slug}` } }],
 				})),

@@ -52,16 +52,22 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "24", cache: npm }
       - run: npm ci --no-audit --no-fund
+      - name: Unit tests (documentation versions, version menu, redirects)
+        run: npm test
       - run: npm run build
         env:
           SITE_URL: ${{ github.ref == 'refs/heads/develop' && 'https://www-dev.kasmin.org' || 'https://www.kasmin.org' }}
+      - name: Every version under its own address, with the right version selected
+        run: npm run check:dist
       - name: Note which release the site was built from
         run: |
           jq -n --arg release "$(jq -r '[.[] | select(.current)][0].ref // empty' src/versions.json)" --arg built "$(date -u +%FT%TZ)" '{release: $release, built: $built}' > dist/build-info.json
           cat dist/build-info.json
-      - name: Server configuration for the target
+      - name: Server configuration for the target (with the redirects of older documentation links)
         run: |
-          if [ "$GITHUB_REF" = "refs/heads/develop" ]; then cp server/htaccess-dev dist/.htaccess; else cp server/htaccess-production dist/.htaccess; fi
+          if [ "$GITHUB_REF" = "refs/heads/develop" ]; then target=dev; else target=production; fi
+          node scripts/htaccess.mjs "$target" > dist/.htaccess
+          grep -c '^RewriteRule' dist/.htaccess
       - uses: actions/upload-artifact@v4
         with: { name: site, path: dist, retention-days: 3, include-hidden-files: true }
 
