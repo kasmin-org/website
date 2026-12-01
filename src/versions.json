@@ -2,8 +2,11 @@
   {
     "slug": "dev",
     "label": "development",
-    "current": true,
+    "version": null,
+    "minor": null,
     "ref": "origin/develop",
+    "current": true,
+    "alias": false,
     "pages": [
       "admin/events",
       "admin/forms",
