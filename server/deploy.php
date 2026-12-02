@@ -88,6 +88,9 @@ ignore_user_abort(true);
 $docroot = __DIR__;
 $self = basename(__FILE__);
 
+if (PHP_SAPI === 'cli') {
+    return; // loaded by the tests (tests/deploy-php.test.mjs): the functions only, no request
+}
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Allow: POST');
     respond(405, ['ok' => false, 'error' => 'POST only']);
