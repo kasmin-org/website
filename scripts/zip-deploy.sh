@@ -52,7 +52,7 @@ script="$(random_name 48).php"
 work=".kasmin-deploy-$(random_name 32)"
 token=$(openssl rand -hex 32)
 mask "$script"; mask "$work"; mask "$token"
-[ ${#script} -eq 52 ] && [ ${#work} -eq 47 ] && [ ${#token} -eq 64 ] || { echo "random names failed" >&2; exit 1; }
+if [ ${#script} -ne 52 ] || [ ${#work} -ne 47 ] || [ ${#token} -ne 64 ]; then echo "random names failed" >&2; exit 1; fi
 printf '{"hash":"%s","expires":%d,"script":"%s","zip_bytes":%d,"unpacked_bytes":%d}\n' \
 	"$(printf %s "$token" | sha256sum | cut -d' ' -f1)" "$(( $(date +%s) + 1800 ))" "$script" "$zip_bytes" "$unpacked" > "$tmp/credential.json"
 printf '%s\n' '# Working folder of a running deployment (server/deploy.php): never served.' \
