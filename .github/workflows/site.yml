@@ -1,7 +1,8 @@
 name: Website
 
 # Builds the website (Astro Starlight + versioned docs from kasmin-org/kasmin) on every push and pull request.
-# Deploys via FTPS: main → https://www.kasmin.org (production), develop → https://www-dev.kasmin.org (development).
+# Deploys via FTPS: main → https://www.kasmin.org (production), develop → https://www-dev.kasmin.org (development),
+# as one ZIP that a one-time PHP script unpacks on the server, or else file by file (README, "Deployment").
 # A daily build picks up changes of the development docs. Every 15 minutes a small job looks whether Kasmin has a new
 # release whose documentation is not published yet, and only then the site is built – so help links of a new version
 # work soon after the release, without a token that reaches across repositories.
@@ -52,8 +53,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "24", cache: npm }
       - run: npm ci --no-audit --no-fund
-      - name: Unit tests (documentation versions, version menu, redirects)
+      - name: Unit tests (documentation versions, version menu, redirects, deployment state file)
         run: npm test
+      - name: Check the deployment scripts
+        run: php -l server/deploy.php && shellcheck scripts/zip-deploy.sh
       - run: npm run build
         env:
           SITE_URL: ${{ github.ref == 'refs/heads/develop' && 'https://www-dev.kasmin.org' || 'https://www.kasmin.org' }}
@@ -75,19 +78,57 @@ jobs:
     if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') }}
     needs: build
     runs-on: ubuntu-latest
+    # One deployment per target at a time (the 15-minute check runs in a concurrency group of its own).
+    concurrency:
+      group: deploy-${{ github.ref }}
+      cancel-in-progress: false
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
       url: ${{ github.ref == 'refs/heads/main' && 'https://www.kasmin.org' || 'https://www-dev.kasmin.org' }}
+    env:
+      SITE_URL: ${{ github.ref == 'refs/heads/main' && 'https://www.kasmin.org' || 'https://www-dev.kasmin.org' }}
     steps:
+      # The deployment scripts (before the artifact: checkout cleans the workspace).
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            server
       - uses: actions/download-artifact@v4
         with: { name: site, path: dist }
-      - name: Upload via FTPS
+      # Normally: the whole site as one ZIP (about 60 MB) with a one-time PHP script that unpacks it on the server and
+      # swaps the site in milliseconds – about a minute instead of hours of single-file uploads (README, "Deployment").
+      # Exit code 10: the server cannot do it (e.g. PHP without ZipArchive) and the site is unchanged → fallback below.
+      # The repository or environment variable DEPLOY_METHOD=ftp skips it.
+      - name: Upload as one ZIP, unpacked on the server
+        id: zip
+        if: ${{ vars.DEPLOY_METHOD != 'ftp' }}
+        env:
+          FTP_SERVER: ${{ github.ref == 'refs/heads/main' && secrets.FTP_SERVER || secrets.FTP_DEV_SERVER }}
+          FTP_USERNAME: ${{ github.ref == 'refs/heads/main' && secrets.FTP_USERNAME || secrets.FTP_DEV_USERNAME }}
+          FTP_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.FTP_PASSWORD || secrets.FTP_DEV_PASSWORD }}
+        run: |
+          set +e
+          bash scripts/zip-deploy.sh dist
+          rc=$?
+          set -e
+          case $rc in
+            0) echo "result=deployed" >> "$GITHUB_OUTPUT" ;;
+            10) echo "result=fallback" >> "$GITHUB_OUTPUT"
+                echo "::warning::ZIP deployment not possible (see the log), the site is unchanged: using the hash-based upload" ;;
+            *) exit "$rc" ;;
+          esac
+      # Hash-based upload of the changed files (slow when many files change). The ZIP deployment keeps its state file
+      # up to date, so after a ZIP deployment it only uploads what really differs.
+      - name: Upload changed files via FTPS (fallback)
+        if: ${{ vars.DEPLOY_METHOD == 'ftp' || steps.zip.outputs.result == 'fallback' }}
         uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
         with:
           server: ${{ github.ref == 'refs/heads/main' && secrets.FTP_SERVER || secrets.FTP_DEV_SERVER }}
           username: ${{ github.ref == 'refs/heads/main' && secrets.FTP_USERNAME || secrets.FTP_DEV_USERNAME }}
           password: ${{ github.ref == 'refs/heads/main' && secrets.FTP_PASSWORD || secrets.FTP_DEV_PASSWORD }}
           protocol: ftps
+          security: strict # check the certificate (the action's default "loose" does not)
           local-dir: ./dist/
           server-dir: ./
           dangerous-clean-slate: false
