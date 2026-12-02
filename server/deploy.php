@@ -83,6 +83,8 @@ function respond(int $status, array $body): void
     exit;
 }
 
+@ini_set('display_errors', '0');
+ignore_user_abort(true);
 $docroot = __DIR__;
 $self = basename(__FILE__);
 
@@ -114,7 +116,8 @@ function read_json(string $file, int $maxBytes = 1048576): ?array
 function write_json(string $file, array $data): void
 {
     $tmp = $file . '.tmp';
-    if (file_put_contents($tmp, json_encode($data, JSON_UNESCAPED_SLASHES)) === false || !rename($tmp, $file)) {
+    $json = json_encode($data, JSON_UNESCAPED_SLASHES);
+    if ($json === false || file_put_contents($tmp, $json) !== strlen($json) || !rename($tmp, $file)) {
         throw new DeployError('cannot write ' . basename($file));
     }
 }
@@ -556,6 +559,9 @@ function step_clean(string $docroot, string $work, float $deadline): bool
         && remove_tree($work . '/staging', $deadline)
         && stale_deployments($docroot, WORK_DIR, $deadline);
     $st['timings']['clean_s'] = round(($st['timings']['clean_s'] ?? 0) + microtime(true) - $t, 3);
+    if (!$done && microtime(true) < $deadline) {
+        throw new DeployError('cannot delete the previous site in the trash (permissions?)');
+    }
     return $done;
 }
 
