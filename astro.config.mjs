@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import fs from 'node:fs';
+import { docsSidebar } from './src/doc-versions.mjs';
 
 // Documentation versions are built by scripts/fetch-docs.mjs from the tags of kasmin-org/kasmin (D8, V06, V07).
 const versions = JSON.parse(fs.readFileSync('./src/versions.json', 'utf8'));
@@ -35,12 +36,13 @@ export default defineConfig({
 					{ slug: 'screenshots' },
 					{ slug: 'imprint' },
 				] },
-				// One group per exported version; src/components/Sidebar.astro shows only the one of the open page.
+				// One group per exported version; src/components/Sidebar.astro shows only the one of the open page. Inside it the
+				// sections in a fixed order: Getting started, Portal, Administration, Development (docsSidebar, src/doc-versions.mjs).
 				...versions.map((v) => ({
 					label: `Documentation ${v.slug}`,
 					translations: { de: `Dokumentation ${v.slug}` },
 					collapsed: !v.current,
-					items: [{ autogenerate: { directory: `docs/${v.slug}` } }],
+					items: docsSidebar(v),
 				})),
 			],
 		}),

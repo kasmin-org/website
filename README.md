@@ -25,7 +25,14 @@ Kids' Summer camp Admin. Built with [Astro Starlight](https://starlight.astro.bu
     not published yet → `latest`;
   - the version menu selects exactly the version in the address (`latest` and the newest release under its number
     select "… (latest)"), lists every exported release newest first, grouped by ten minor versions, `development`
-    last, and keeps the page when switching.
+    last, and keeps the page when switching;
+  - the docs menu of a version lists its sections in a fixed order – *Getting started* / *Erste Schritte*, *Portal*,
+    *Administration*, *Development* / *Entwicklung* – and the pages of the first two in the order of reading
+    (`DOC_SECTIONS` in `src/doc-versions.mjs`; pages not listed there follow alphabetically, older versions simply
+    have fewer sections).
+- Trying a change of the documentation before it is on `develop`: export from a local repository with only the branch
+  (and the tags) you need, e.g. `git init --bare /tmp/docs.git && git push /tmp/docs.git <branch>:refs/heads/develop v0.47.2`, then
+  `KASMIN_REPO=/tmp/docs.git npm run build` (a few versions build in under a minute).
 - `demo-menu/` – the small menu page of https://demo.kasmin.org (links to the German and English demo), deployed from `main`
 - Branches: work on `feature/…` branches, pull requests to `develop`, then `develop` → `main`.
 
