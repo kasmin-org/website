@@ -51,6 +51,56 @@ export function newestPatchPerMinor(versions) {
 	return [...map];
 }
 
+/**
+ * The sections of the documentation in the order of the menu: first "Getting started", then the portal handbook, then
+ * the administration and the development. `order` puts the pages of a section in the order of reading; pages it does not
+ * name follow in alphabetical order, so a new page never goes missing. A folder of the docs that is not listed here
+ * comes after them, under its own name.
+ */
+export const DOC_SECTIONS = [
+	{ dir: 'getting-started', label: 'Getting started', de: 'Erste Schritte', order: ['overview', 'web-hosting', 'docker', 'first-login', 'first-setup'] },
+	{ dir: 'portal', label: 'Portal', de: 'Portal', order: ['overview', 'login', 'my-data', 'children', 'registrations', 'forms', 'emergency-contacts', 'invoices', 'expenses', 'team', 'messages', 'privacy', 'public-forms'] },
+	{ dir: 'admin', label: 'Administration', de: 'Administration', order: [] },
+	{ dir: 'development', label: 'Development', de: 'Entwicklung', order: [] },
+];
+
+/**
+ * The sidebar entries of one exported version (an entry of versions.json): one group per section that has pages in this
+ * version, in the order of DOC_SECTIONS, with the pages as Starlight slugs (the German page of a slug is found by
+ * Starlight). Older versions without "Getting started" or a portal handbook simply have fewer groups.
+ */
+export function docsSidebar(version) {
+	const bySection = new Map();
+	const loose = [];
+	for (const page of version.pages) {
+		const i = page.indexOf('/');
+		if (i < 0) {
+			loose.push(page);
+			continue;
+		}
+		const dir = page.slice(0, i);
+		if (!bySection.has(dir)) bySection.set(dir, []);
+		bySection.get(dir).push(page.slice(i + 1));
+	}
+	const known = DOC_SECTIONS.map((s) => s.dir);
+	const sections = [
+		...DOC_SECTIONS.filter((s) => bySection.has(s.dir)),
+		...[...bySection.keys()].filter((d) => !known.includes(d)).sort().map((dir) => ({ dir, label: dir, de: dir, order: [] })),
+	];
+	const rank = (order, name) => (order.includes(name) ? order.indexOf(name) : order.length);
+	const slug = (page) => ({ slug: `docs/${version.slug}/${page}` });
+	return [
+		...sections.map((s) => ({
+			label: s.label,
+			translations: { de: s.de },
+			items: [...bySection.get(s.dir)]
+				.sort((a, b) => rank(s.order, a) - rank(s.order, b) || a.localeCompare(b))
+				.map((name) => slug(`${s.dir}/${name}`)),
+		})),
+		...loose.sort().map(slug),
+	];
+}
+
 const docsPath = /^(\/de)?\/docs\/([^/]+)\/(.*)$/;
 
 /** The version of an address: { prefix: "/de" or "", slug: "0.43.1", rest: "admin/accounting/" }, or null. */

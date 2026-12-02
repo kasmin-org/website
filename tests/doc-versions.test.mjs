@@ -2,7 +2,7 @@
 // redirects. Run with `npm test` (also in the CI before the build).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { htaccessRules, parseDocsPath, releasesToExport, versionMenu, versionOfPath, versionSlug } from '../src/doc-versions.mjs';
+import { docsSidebar, htaccessRules, parseDocsPath, releasesToExport, versionMenu, versionOfPath, versionSlug } from '../src/doc-versions.mjs';
 
 const tags = ['v0.44.0', 'v0.43.1', 'v0.43.0', 'v0.42.0', 'v0.4.0', 'v0.44.1', 'v0.41.2', 'v0.41.1', 'v0.41.0', 'v1.0.0-rc1', 'latest'];
 
@@ -122,4 +122,25 @@ test('redirects: minor with and without the dot → newest exported patch; then 
 	assert.equal(redirect('docs/0.47/admin/x/'), '/docs/latest/admin/x/', 'not published yet → latest');
 	assert.equal(redirect('docs/latest/admin/x/'), null);
 	assert.equal(redirect('docs/dev/admin/x/'), null);
+});
+
+test('the docs menu shows getting started first, then the portal, the administration and the development', () => {
+	const version = {
+		slug: '0.50.0',
+		pages: ['admin/accounting', 'admin/installation', 'development/ci', 'getting-started/docker', 'getting-started/first-login',
+			'getting-started/first-setup', 'getting-started/overview', 'getting-started/web-hosting', 'portal/children', 'portal/login',
+			'portal/overview', 'portal/zz-new-page'],
+	};
+	const menu = docsSidebar(version);
+	assert.deepEqual(menu.map((g) => g.label), ['Getting started', 'Portal', 'Administration', 'Development']);
+	assert.deepEqual(menu.map((g) => g.translations.de), ['Erste Schritte', 'Portal', 'Administration', 'Entwicklung']);
+	// Pages in the order of reading; a page the order does not know comes last, not never.
+	assert.deepEqual(menu[0].items.map((i) => i.slug), ['overview', 'web-hosting', 'docker', 'first-login', 'first-setup'].map((p) => `docs/0.50.0/getting-started/${p}`));
+	assert.deepEqual(menu[1].items.map((i) => i.slug), ['overview', 'login', 'children', 'zz-new-page'].map((p) => `docs/0.50.0/portal/${p}`));
+	assert.deepEqual(menu[2].items.map((i) => i.slug), ['docs/0.50.0/admin/accounting', 'docs/0.50.0/admin/installation']);
+});
+
+test('an older version without getting started and portal keeps its administration, unknown folders come last', () => {
+	const menu = docsSidebar({ slug: '0.43.1', pages: ['admin/installation', 'extra/notes', 'development/ci', 'readme'] });
+	assert.deepEqual(menu.map((g) => g.label ?? g.slug), ['Administration', 'Development', 'extra', 'docs/0.43.1/readme']);
 });
