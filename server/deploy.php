@@ -201,8 +201,15 @@ function check_path(string $name): array
         }
     }
     $base = end($segments);
-    if (!$isDir && (preg_match('/\.(php\d?|phtml|phar|phps|pht|cgi|pl|py|sh)$/i', $base) === 1 || $base === '.user.ini')) {
+    // Also "x.php.txt" and "x.php.": with AddHandler, Apache runs every file that has .php among its extensions.
+    if (!$isDir && preg_match('/\.(php\d*|phtml|phar|phps|pht|cgi|fcgi|pl|py|sh|shtml?|stm)(\.|$)/i', $base) === 1) {
         throw new DeployError('server-side scripts are not allowed: ' . json_encode($name));
+    }
+    // Server and PHP configuration: only the site's own .htaccess at the top level (a .htaccess in a folder could
+    // turn .html files into PHP scripts).
+    $lower = strtolower($base);
+    if (in_array($lower, ['.user.ini', 'php.ini', '.htpasswd'], true) || ($lower === '.htaccess' && count($segments) > 1)) {
+        throw new DeployError('server configuration is not allowed here: ' . json_encode($name));
     }
     $top = $segments[0];
     if (is_kept($top) || ($top === STATE_FILE && count($segments) > 1)) {

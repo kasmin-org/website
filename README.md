@@ -67,7 +67,9 @@ Measured locally (php:8.3-apache, this site): ZIP 60 MiB in 10 s, verify 0.2 s, 
   next deployment deletes working folders and scripts whose credential has expired.
 - No path comes from the request. Every ZIP entry is checked before unpacking and again while unpacking: no `..`,
   no absolute paths, no backslashes or control characters, no symbolic links or other special files, no encrypted
-  entries, no PHP or other server-side scripts, no `.user.ini`, no duplicates; size and CRC of every file are checked.
+  entries, no PHP or other server-side scripts (also not `x.php.txt`, which Apache may run with `AddHandler`), no
+  `.user.ini`, `php.ini` or `.htpasswd`, no `.htaccess` except the site's own at the top level, no duplicates; size and
+  CRC of every file are checked.
   Limits: ZIP 1 GiB, unpacked 2 GiB, 256 MiB per file, 100,000 entries, path length 400, depth 24.
 - The script only renames top-level entries of the document root, and only deletes inside working folders
   (`.kasmin-deploy-*`), itself and the scripts of expired deployments.
