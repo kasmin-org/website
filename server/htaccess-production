@@ -6,6 +6,8 @@ RewriteRule ^ https://www.kasmin.org%{REQUEST_URI} [R=301,L]
 
 # Deployment (server/deploy.php): the working folder of a running deployment is never served.
 RewriteRule ^\.kasmin-deploy- - [F]
+# Log files a host may write into the web space (they could name the random deployment files) are never served.
+RewriteRule (^|/)(error_log|[^/]+\.log)$ - [F,NC]
 
 # Documentation: every release has its own pages under its full version number (docs/0.43.1/…), next to
 # docs/latest/… and docs/dev/…. Older links – the minor version (docs/0.43/…) and the former addresses without the dot
