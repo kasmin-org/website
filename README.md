@@ -46,9 +46,11 @@ that took 1–3.5 hours (about 1 to 1.6 seconds per file). So the workflow uploa
 5. **Swap**: for each top-level entry of the new build, `rename()` moves the current one into `<working folder>/trash/`
    and the new one into its place (the same file system: microseconds each; a file such as `.htaccess` is replaced in a
    single atomic `rename()`, so it is never missing). Top-level entries of the previous build that the new build does
-   not have go to the trash too. The whole swap takes about 50 ms. If anything fails, every step is undone in reverse
-   order and the previous site stays. Then the trash, the staging folder, the ZIP, the working folder and the script
-   are deleted.
+   not have go to the trash too. The whole swap takes about 50 ms and always starts a call of its own. If anything
+   fails, every step is undone in reverse order and the previous site stays. Every move is written to a journal before
+   it is made, so even a PHP process killed in the middle of the swap is undone: the workflow then makes one more call,
+   which puts the previous site back whatever its token. Then the trash, the staging folder, the ZIP, the working folder
+   and the script are deleted.
 
 Measured locally (php:8.3-apache, this site): ZIP 60 MiB in 10 s, verify 0.2 s, unpack 3 s, swap 35–80 ms, clean up
 0.6–1 s; no failed request among about 4,200 requests made during a deployment.
@@ -88,7 +90,7 @@ and a ZIP deployment after a hash-based upload knows which top-level entries bel
 | --- | --- |
 | script upload, probe (e.g. no `ZipArchive`) or ZIP upload fails | site unchanged; fallback to the hash-based upload |
 | ZIP refused, unpacking fails, abort, network error before the swap | site unchanged; script cleans up; fallback |
-| error during the swap | every step undone, site unchanged; fallback |
+| error during the swap, or the PHP process killed during the swap | every step undone, site unchanged; fallback |
 | error while cleaning up after the swap | new site is live; leftovers are removed by the next deployment |
 | the swap could not be undone (never seen) | job fails; run it again – a ZIP deployment replaces every entry |
 

@@ -21,7 +21,9 @@
  *   swap     – per top-level entry: the current one goes to WORK_DIR/trash/, the new one takes its place (rename(),
  *              the same file system, so each takes microseconds; a file such as .htaccess is replaced atomically).
  *              Top-level entries of the previous build that the new one does not have go to the trash as well.
- *              Any error: everything is moved back, the previous site stays.
+ *              Any error: everything is moved back, the previous site stays. Every move is written to the journal
+ *              in state.json before it is made, so even a call killed in the middle of the swap is undone: by the
+ *              next call, whatever its token (the swap always starts a call of its own).
  *   clean    – delete the trash, the staging folder, the ZIP, working folders of aborted deployments, then
  *              the working folder and this script.
  *
@@ -68,7 +70,7 @@ final class DeployError extends RuntimeException
 {
 }
 
-$GLOBALS['zd'] = ['finished' => false, 'journal' => [], 'state' => null];
+$GLOBALS['zd'] = ['finished' => false, 'state' => null];
 
 function respond(int $status, array $body): void
 {
@@ -413,7 +415,7 @@ function step_extract(string $zipFile, string $work, float $deadline): void
 function step_swap(string $docroot, string $work): void
 {
     $st = &$GLOBALS['zd']['state'];
-    $journal = &$GLOBALS['zd']['journal'];
+    $journal = &$st['journal'];
     $t = microtime(true);
     $staging = $work . '/staging';
     $trash = $work . '/trash';
@@ -427,6 +429,7 @@ function step_swap(string $docroot, string $work): void
     });
     $remove = array_values(array_diff(previous_top_level($docroot), $new));
     $st['phase'] = 'swapping';
+    $journal = [];
     save_state();
     foreach ($new as $e) {
         $live = $docroot . '/' . $e;
@@ -437,22 +440,22 @@ function step_swap(string $docroot, string $work): void
             if (!@copy($live, $old)) {
                 throw new DeployError('cannot keep a copy of ' . $e);
             }
+            journal('replaced', $e);
             move($next, $live);
-            $journal[] = ['replaced', $e];
             continue;
         }
         if (exists($live)) {
+            journal('out', $e);
             move($live, $old);
-            $journal[] = ['out', $e];
         }
+        journal('in', $e);
         move($next, $live);
-        $journal[] = ['in', $e];
     }
     $removed = [];
     foreach ($remove as $e) {
         if (exists($docroot . '/' . $e)) {
+            journal('out', $e);
             move($docroot . '/' . $e, $trash . '/' . $e);
-            $journal[] = ['out', $e];
             $removed[] = $e;
         }
     }
@@ -462,22 +465,52 @@ function step_swap(string $docroot, string $work): void
     $st['timings']['swap_ms'] = round((microtime(true) - $t) * 1000, 1);
 }
 
-/** Puts the previous site back. Returns false if something could not be restored. */
+/**
+ * Records a move of the swap before it is made: a request killed in the middle of the swap (no shutdown handler runs
+ * then) leaves the journal behind, and the next call puts the previous site back (undo_swap()).
+ */
+function journal(string $what, string $e): void
+{
+    $GLOBALS['zd']['state']['journal'][] = [$what, $e];
+    save_state();
+}
+
+/**
+ * Puts the previous site back, in reverse order of the journal. A move that was recorded but not made is skipped, so
+ * this works after a crash and can run again. Returns false if something could not be restored.
+ */
 function undo_swap(string $docroot, string $work): bool
 {
     $ok = true;
-    foreach (array_reverse($GLOBALS['zd']['journal']) as [$what, $e]) {
+    $journal = $GLOBALS['zd']['state']['journal'] ?? [];
+    foreach (array_reverse(is_array($journal) ? $journal : []) as $entry) {
+        [$what, $e] = is_array($entry) && count($entry) === 2 ? array_values($entry) : ['', ''];
+        if (!is_string($e) || $e === '' || $e === '.' || $e === '..' || preg_match('#[/\\\\\x00]#', $e) === 1 || is_kept($e)) {
+            $ok = false;
+            continue;
+        }
         $live = $docroot . '/' . $e;
         $old = $work . '/trash/' . $e;
-        if ($what === 'replaced') {
-            $ok = @rename($old, $live) && $ok;
-        } elseif ($what === 'in') {
-            $ok = @rename($live, $work . '/staging/' . $e) && $ok;
+        $next = $work . '/staging/' . $e;
+        if ($what === 'in') {
+            if (!exists($next)) {          // moved in: back to the staging folder
+                $ok = exists($live) && @rename($live, $next) && $ok;
+            }
+        } elseif ($what === 'replaced') {
+            if (!exists($next) && exists($old)) { // replaced: the copy of the previous file goes back (none: done)
+                $ok = @rename($old, $live) && $ok;
+            }
+        } elseif ($what === 'out') {
+            if (exists($old)) {            // moved out: back in place (unless the move never happened)
+                $ok = !exists($live) && @rename($old, $live) && $ok;
+            } elseif (!exists($live)) {
+                $ok = false;
+            }
         } else {
-            $ok = @rename($old, $live) && $ok;
+            $ok = false;
         }
     }
-    $GLOBALS['zd']['journal'] = [];
+    $GLOBALS['zd']['state']['journal'] = [];
     return $ok;
 }
 
@@ -527,6 +560,18 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     respond(409, ['ok' => false, 'error' => 'busy']);
 }
 
+$state = read_json($work . '/state.json');
+$GLOBALS['zd']['state'] = &$state;
+if (($state['phase'] ?? '') === 'swapping') {
+    // The call that swapped the site died in the middle (killed: no shutdown handler ran). This call holds the lock, so
+    // that one is not running any more. Put the previous site back – whatever the token: the caller lost it with the
+    // answer, and restoring the previous site is all anybody can trigger here.
+    $restored = undo_swap($docroot, $work);
+    remove_deployment(!$restored);
+    respond(500, ['ok' => false, 'error' => 'the previous call died during the swap', 'phase' => 'swapping',
+        'site' => $restored ? 'previous' : 'broken']);
+}
+
 $credential = read_json($work . '/credential.json');
 if (!$credential || preg_match('/^[0-9a-f]{64}$/', (string) ($credential['hash'] ?? '')) !== 1 || ($credential['script'] ?? '') !== $self) {
     respond(403, ['ok' => false, 'error' => 'no credential for this script']);
@@ -536,14 +581,13 @@ if ((int) ($credential['expires'] ?? 0) < time()) {
     respond(410, ['ok' => false, 'error' => 'expired, deployment removed']);
 }
 
-$state = read_json($work . '/state.json') ?? ['phase' => 'new', 'token' => $credential['hash'], 'wrong' => 0, 'timings' => []];
-$GLOBALS['zd']['state'] = &$state;
+$state = $state ?? ['phase' => 'new', 'token' => $credential['hash'], 'wrong' => 0, 'timings' => []];
 
 $token = $_POST['token'] ?? '';
 if (!is_string($token) || !hash_equals((string) $state['token'], hash('sha256', $token))) {
     $state['wrong']++;
-    if ($state['wrong'] >= MAX_WRONG_TOKENS || in_array($state['phase'], ['swapping', 'failed'], true)) {
-        remove_deployment($state['phase'] === 'swapping');
+    if ($state['wrong'] >= MAX_WRONG_TOKENS) {
+        remove_deployment();
         respond(403, ['ok' => false, 'error' => 'wrong token, deployment removed']);
     }
     save_state();
@@ -630,7 +674,12 @@ try {
         throw new DeployError('unknown action');
     }
     $zipFile = $work . '/site.zip';
+    $first = true;
     while (microtime(true) < $deadline) {
+        if ($state['phase'] === 'swap' && !$first) {
+            break; // the swap starts a call of its own, far from any time limit
+        }
+        $first = false;
         switch ($state['phase']) {
             case 'probed':
                 step_verify($zipFile, $work);

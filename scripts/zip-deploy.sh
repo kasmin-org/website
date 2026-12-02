@@ -129,9 +129,22 @@ for _ in $(seq 1 200); do
 		new) log "the new site is live, but cleaning up failed – the next deployment removes the rest"; ftp_cleanup; exit 0 ;;
 		broken) ftp_cleanup; echo "::error::the site could not be put back; run the deployment again" >&2; exit 1 ;;
 	esac
-	# No answer (network, time limit): the script cleans up on its own; the swap either happened completely or not at
-	# all, and the state file on the server always describes the files there, so the hash-based upload is safe.
+	# No answer (network, time limit, a killed PHP process). After the swap: the new site is live.
 	if [ "$phase" = clean ]; then log "no answer after the swap – the new site is live"; ftp_cleanup; exit 0; fi
+	# The call that got no answer may have died in the middle of the swap (killed, so no shutdown handler ran). One
+	# more call puts the previous site back from the script's journal, whatever the token (this one is used up).
+	# Afterwards the swap has happened completely or not at all, and the state file on the server describes the files
+	# there, so the hash-based upload is safe.
+	if [ "$phase" = swap ]; then
+		for _ in 1 2 3 4 5 6; do
+			if call abort || [ "$(jq -r '.error // empty' "$tmp/response")" != busy ]; then break; fi
+			sleep 10 # the call is still running
+		done
+		case "$(jq -r '.site // empty' "$tmp/response")" in
+			broken) ftp_cleanup; echo "::error::the site could not be put back; run the deployment again" >&2; exit 1 ;;
+			new) log "the new site is live"; ftp_cleanup; exit 0 ;;
+		esac
+	fi
 	fallback "no valid answer from the server (phase $phase)"
 done
 ftp_cleanup
