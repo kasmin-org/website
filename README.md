@@ -76,7 +76,8 @@ Measured locally (php:8.3-apache, this site): ZIP 60 MiB in 10 s, verify 0.2 s, 
 
 **What a deployment may replace or remove:** the top-level entries of the new build, and the top-level entries of the
 previous build as listed in its `.ftp-deploy-sync-state.json`. Everything else in the document root stays (e.g.
-files someone uploaded by hand). **Kept on the server, never touched** (and refused in the ZIP): `.well-known/`,
+files someone uploaded by hand). A top-level folder of the site is replaced as a whole: unlike the hash-based upload,
+files uploaded by hand into e.g. `docs/` are gone after a ZIP deployment. **Kept on the server, never touched** (and refused in the ZIP): `.well-known/`,
 `.ftpquota`, `.user.ini`, `php.ini`, `.htpasswd`, `cgi-bin/`, `logs/`, `log/`, `error_log`, `php_errors.log`, `*.log`,
 `.git*`, `node_modules/` (the default excludes of FTP-Deploy-Action), `.kasmin-deploy-*` and the running script. The
 list is `is_kept()` in `server/deploy.php`. A build must not contain these names; to publish e.g. a `security.txt`,
