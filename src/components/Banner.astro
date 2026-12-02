@@ -1,0 +1,65 @@
+---
+// Development notice at the top of every page (product owner, 28 Nov 2026): Kasmin is not ready for use yet.
+// Shown before the page's own banner, if it has one.
+import Default from '@astrojs/starlight/components/Banner.astro';
+
+const de = Astro.locals.starlightRoute.locale === 'de';
+---
+
+<div class="kasmin-dev-warning" role="note" data-pagefind-ignore>
+	<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path>
+		<line x1="12" y1="9" x2="12" y2="13"></line>
+		<line x1="12" y1="17" x2="12.01" y2="17"></line>
+	</svg>
+	{de ? (
+		<p>
+			<strong>Achtung: Kasmin ist in Entwicklung und sollte noch nicht verwendet werden.</strong>{' '}Eine erste Version für
+			Tests und den Echtbetrieb ist spätestens für Jänner 2027 geplant; ab welcher Version das gilt, steht dann
+			im{' '}<a href="https://github.com/kasmin-org/kasmin#readme">README</a>.
+		</p>
+	) : (
+		<p>
+			<strong>Warning: Kasmin is under development and should not be used yet.</strong>{' '}A first version for tests and
+			real use is planned for January 2027 at the latest; the{' '}<a href="https://github.com/kasmin-org/kasmin#readme">README</a>{' '}will
+			then name it.
+		</p>
+	)}
+</div>
+<Default />
+
+<style>
+	.kasmin-dev-warning {
+		display: flex;
+		gap: 0.75rem;
+		align-items: flex-start;
+		justify-content: center;
+		padding: 0.6rem var(--sl-nav-pad-x);
+		background: #fef3c7;
+		color: #713f12;
+		border-bottom: 2px solid #f59e0b;
+		font-size: var(--sl-text-sm);
+		line-height: 1.45;
+	}
+	.kasmin-dev-warning svg {
+		flex: none;
+		color: #d97706;
+		margin-top: 0.05rem;
+	}
+	.kasmin-dev-warning p {
+		margin: 0;
+		max-width: 60rem;
+	}
+	.kasmin-dev-warning a {
+		color: inherit;
+		text-decoration: underline;
+	}
+	:global([data-theme='dark']) .kasmin-dev-warning {
+		background: #422006;
+		color: #fde68a;
+		border-bottom-color: #d97706;
+	}
+	:global([data-theme='dark']) .kasmin-dev-warning svg {
+		color: #fbbf24;
+	}
+</style>

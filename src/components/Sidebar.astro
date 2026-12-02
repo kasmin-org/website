@@ -1,0 +1,25 @@
+---
+// The menu shows the documentation of one version only: the one of the open page (exactly the version in its address,
+// e.g. docs/0.43.1/…, docs/latest/…), or the newest release on pages outside the documentation. Listing every version
+// made the menu long and repeated the same pages many times.
+import MobileMenuFooter from 'virtual:starlight/components/MobileMenuFooter';
+import SidebarPersister from '@astrojs/starlight/components/SidebarPersister.astro';
+import SidebarSublist from '@astrojs/starlight/components/SidebarSublist.astro';
+import versions from '../versions.json';
+import { versionOfPath } from '../doc-versions.mjs';
+
+const { sidebar } = Astro.locals.starlightRoute;
+const german = Astro.url.pathname.startsWith('/de/');
+const shown = versionOfPath(versions, Astro.url.pathname);
+// The groups are named after the version in astro.config.mjs ("Documentation 0.43.1", German "Dokumentation 0.43.1").
+const groupLabels = new Set(versions.flatMap((v) => [`Documentation ${v.slug}`, `Dokumentation ${v.slug}`]));
+const isVersionGroup = (entry) => entry.type === 'group' && groupLabels.has(entry.label);
+const isShown = (entry) => entry.label === `Documentation ${shown?.slug}` || entry.label === `Dokumentation ${shown?.slug}`;
+const entries = sidebar
+	.filter((entry) => !isVersionGroup(entry) || isShown(entry))
+	.map((entry) => (isVersionGroup(entry) ? { ...entry, label: german ? 'Dokumentation' : 'Documentation', collapsed: false } : entry));
+---
+
+<SidebarPersister><SidebarSublist sublist={entries} /></SidebarPersister>
+
+<div class="md:sl-hidden"><MobileMenuFooter /></div>

@@ -1,9 +1,9 @@
 ---
 title: Kasmin
-description: "Kids' Summer camp Admin – open-source management for children's summer camps."
+description: "Kids' Summer camp Admin – open-source association management for organisations with events, especially children's and youth camps."
 template: splash
 hero:
-  tagline: "Kids' Summer camp Admin – open-source management for children's summer camps: families, registrations, waitlists, safety sheets, invoices and mailings, with a strong focus on automation."
+  tagline: "Kids' Summer camp Admin – open-source association management for organisations with events, especially children's and youth camps: people and memberships, registrations, waitlists, safety sheets, invoices, accounting and mailings, with a strong focus on automation."
   image:
     file: ../../assets/logo-light.svg
   actions:
@@ -18,15 +18,21 @@ hero:
 
 import { Card, CardGrid, Aside } from '@astrojs/starlight/components';
 
-<Aside type="caution" title="Early development">
-Kasmin is in early development (versions 0.x) and not ready for production use yet. Version 1.0 will follow after
-thorough testing.
+<Aside type="caution" title="Under development – do not use yet">
+Kasmin is under development and should not be used yet. A first version that is suitable for tests and for real use is
+planned for January 2027 at the latest; the [README](https://github.com/kasmin-org/kasmin#readme) will then name the
+version from which on that is the case. Version 1.0 follows after a full year of real use. Kasmin comes without any warranty – see the
+[disclaimer](/imprint/#disclaimer).
 </Aside>
 
 <CardGrid stagger>
-	<Card title="Family accounts" icon="seti:folder">
-		Legal guardians manage their children and their data themselves. Siblings belong to one family; emergency
-		contacts are entered once for the whole family.
+	<Card title="Legal guardians and children" icon="seti:folder">
+		One legal guardian per child registers it, pays and keeps its data and safety sheet; others are emergency
+		contacts. Siblings with the same legal guardian get the sibling discount. Clubs without children switch it off.
+	</Card>
+	<Card title="Members and their data" icon="open-book">
+		Memberships with joining fee and yearly fees, custom fields such as the member number, a newsletter with
+		sign-up and sign-off, roles through groups. Every person with a confirmed e-mail address manages their own data.
 	</Card>
 	<Card title="Login without passwords" icon="approve-check">
 		One-time login links and codes by e-mail. Administrative roles add a second factor.
@@ -41,6 +47,10 @@ thorough testing.
 	<Card title="Automation and API" icon="setting">
 		Invoices with sibling discounts, mailings and reminders that run by themselves – with previews and approval.
 		Everything also via REST API and MCP for AI assistants.
+	</Card>
+	<Card title="Accounting with funds" icon="document">
+		Double-entry bookkeeping built in: invoices and payments book themselves, cost centres per project, funds that
+		keep results over the years, allocation of the administration, expense claims with SEPA payout, reports.
 	</Card>
 	<Card title="Runs anywhere" icon="laptop">
 		PHP and MariaDB/MySQL on ordinary web hosting (one-file installer) or as a Docker image. Free software under

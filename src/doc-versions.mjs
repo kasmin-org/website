@@ -1,0 +1,140 @@
+// Documentation versions (D8, V03, V04, V06, V07): which releases are exported, under which address, how the version
+// menu and the docs menu pick the version of a page, and the redirects for older links. Used by scripts/fetch-docs.mjs
+// (export), scripts/htaccess.mjs (server configuration), the header and the sidebar; tested in tests/.
+//
+// Address scheme: every exported release has its own folder with the full version number, dots kept:
+// docs/0.43.1/…, de/docs/0.43.1/…. Next to them docs/latest/… (newest release) and docs/dev/… (develop branch).
+// Starlight's slugger would turn "0.43.1" into "0431", so the export sets the slug of every page in its frontmatter.
+// Older links go through redirects: docs/0.43/… (the help links of Kasmin installations so far) and docs/043/…
+// (the addresses this site used before) lead to the newest patch of that minor version, see htaccessRules().
+
+/** "v0.43.1" → [0, 43, 1]; null for anything that is not a release tag. */
+export function parseTag(tag) {
+	const m = /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag);
+	return m ? m.slice(1).map(Number) : null;
+}
+
+/** Sort order of release tags: newest first. */
+export const newestFirst = (a, b) => {
+	const [x, y] = [parseTag(a), parseTag(b)];
+	return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+};
+
+/** "v0.43.1" → "0.43.1": the folder and address of a release. */
+export const versionSlug = (tag) => tag.slice(1);
+
+/** "v0.43.1" → "0.43". */
+export const minorOf = (tag) => versionSlug(tag).replace(/\.\d+$/, '');
+
+/**
+ * The releases to export, newest first. Every patch of the newest `fullMinors` minor versions has its own docs; of the
+ * older minor versions only the newest patch (an older patch of those redirects to it, see htaccessRules()). Infinity
+ * exports every release.
+ */
+export function releasesToExport(tags, fullMinors = Infinity) {
+	const releases = tags.filter((t) => parseTag(t)).sort(newestFirst);
+	const minors = [...new Set(releases.map(minorOf))];
+	const full = new Set(minors.slice(0, fullMinors));
+	const seen = new Set();
+	return releases.filter((t) => {
+		const minor = minorOf(t);
+		const keep = full.has(minor) || !seen.has(minor);
+		seen.add(minor);
+		return keep;
+	});
+}
+
+/** The newest exported patch of every minor version: [["0.46", "0.46.0"], ["0.45", "0.45.1"], …], newest first. */
+export function newestPatchPerMinor(versions) {
+	const map = new Map();
+	for (const v of versions) if (v.version && !map.has(v.minor)) map.set(v.minor, v.version);
+	return [...map];
+}
+
+const docsPath = /^(\/de)?\/docs\/([^/]+)\/(.*)$/;
+
+/** The version of an address: { prefix: "/de" or "", slug: "0.43.1", rest: "admin/accounting/" }, or null. */
+export function parseDocsPath(pathname) {
+	const m = docsPath.exec(pathname);
+	return m ? { prefix: m[1] ?? '', slug: m[2], rest: m[3] } : null;
+}
+
+/** The version a docs page belongs to (exact slug, so "latest" is the latest entry); the newest release elsewhere. */
+export function versionOfPath(versions, pathname) {
+	const slug = parseDocsPath(pathname)?.slug;
+	return versions.find((v) => v.slug === slug) ?? versions.find((v) => v.current) ?? versions[0];
+}
+
+/**
+ * The entries of the version menu for a docs address: every listed version (newest release first, as "latest",
+ * development last) with the address of the same page in that version (its first page if it has no such page), and
+ * exactly one selected: the version of the address. The newest release under its own number (docs/0.46.0/…) selects
+ * the "latest" entry. Long lists are grouped by ten minor versions, e.g. "0.40 – 0.46".
+ * Returns { groups: [{ label | null, options: [{ label, value, selected }] }], selected: boolean }.
+ */
+export function versionMenu(versions, pathname, groupAbove = 12) {
+	const here = parseDocsPath(pathname);
+	if (!here) return null;
+	const page = here.rest.replace(/\/$/, '');
+	const own = versions.find((v) => v.slug === here.slug);
+	const listed = versions.filter((v) => !v.alias);
+	const isSelected = (v) => v.slug === here.slug || (own?.alias === true && !v.alias && v.version === own.version);
+	const target = (v) => {
+		const landing = v.pages.includes(page) ? page : v.pages.includes('admin/installation') ? 'admin/installation' : v.pages[0];
+		return `${here.prefix}/docs/${v.slug}/${landing ? `${landing}/` : ''}`;
+	};
+	const option = (v) => ({ label: v.label, value: target(v), selected: isSelected(v) });
+	const releases = listed.filter((v) => v.version);
+	const others = listed.filter((v) => !v.version);
+	let groups;
+	if (releases.length <= groupAbove) {
+		groups = [{ label: null, options: releases.map(option) }];
+	} else {
+		const byTen = new Map();
+		for (const v of releases) {
+			const [maj, min] = v.minor.split('.').map(Number);
+			const key = `${maj}.${Math.floor(min / 10)}`;
+			if (!byTen.has(key)) byTen.set(key, []);
+			byTen.get(key).push(v);
+		}
+		groups = [...byTen.values()].map((vs) => {
+			const [newest, oldest] = [vs[0].minor, vs.at(-1).minor];
+			return { label: newest === oldest ? newest : `${oldest} – ${newest}`, options: vs.map(option) };
+		});
+	}
+	if (others.length > 0) groups.push({ label: null, options: others.map(option) });
+	return { groups, selected: groups.some((g) => g.options.some((o) => o.selected)) };
+}
+
+const escapeRe = (s) => s.replace(/\./g, '\\.');
+
+/**
+ * Apache rewrite rules for older documentation links, in this order:
+ * 1. a minor version, with the dot (docs/0.43/…, the help links of Kasmin installations so far) or, for 0.x, without it
+ *    (docs/043/…, the addresses this site used before) → the newest exported patch of that minor, same page;
+ * 2. a release without docs of its own (an older patch, see releasesToExport(), or one published minutes ago and not
+ *    built yet) → its minor version, then rule 1;
+ * 3. a version that is not published at all (yet) → latest, instead of "not found".
+ * Temporary redirects (302): the newest patch of a minor version can change.
+ */
+export function htaccessRules(versions) {
+	const lines = [
+		'# Generated by scripts/htaccess.mjs from src/versions.json (see src/doc-versions.mjs, htaccessRules).',
+		'# 1. A minor version (docs/0.43/…, also without the dot for 0.x: docs/043/…) → its newest patch, same page.',
+	];
+	for (const [minor, version] of newestPatchPerMinor(versions)) {
+		const [maj, min] = minor.split('.');
+		const pattern = maj === '0' ? `0\\.?${min}` : escapeRe(minor);
+		lines.push(`RewriteRule ^((?:de/)?docs/)${pattern}(?:/(.*))?$ /$1${version}/$2 [R=302,L]`);
+	}
+	lines.push(
+		'# 2. A release without docs of its own (an older patch, or one not built yet) → its minor version (rule 1).',
+		'RewriteCond %{DOCUMENT_ROOT}/$1$2 !-d',
+		'RewriteRule ^((?:de/)?docs/)((\\d+\\.\\d+)\\.\\d+)(?:/(.*))?$ /$1$3/$4 [R=302,L]',
+		'# 3. A version that is not published (yet): the latest one instead of "not found". This covers the minutes',
+		'#    between a release of Kasmin and the next build of this site.',
+		'RewriteCond %{DOCUMENT_ROOT}/$1$2 !-d',
+		'RewriteRule ^((?:de/)?docs/)(\\d+(?:\\.\\d+)?)(?:/(.*))?$ /$1latest/$3 [R=302,L]',
+	);
+	return lines.join('\n');
+}

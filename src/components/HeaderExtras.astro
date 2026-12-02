@@ -1,23 +1,45 @@
 ---
-// Version menu (V06) next to the theme switch. Switching keeps the same page in the other version if it exists.
+// Version menu (V06) next to the theme switch: every release newest first (grouped by ten minor versions once the list
+// is long), "development" last. Exactly the version in the address is selected, so every other entry navigates;
+// docs/latest/… and the newest release under its own number select the "(latest)" entry. Switching keeps the same page
+// in the other version if it exists. The logic is in src/doc-versions.mjs (versionMenu), tested in tests/.
 import Default from '@astrojs/starlight/components/ThemeSelect.astro';
 import versions from '../versions.json';
-const path = Astro.url.pathname;
-const match = path.match(/^(\/de)?\/docs\/([^/]+)\/(.*)$/);
-const prefix = match?.[1] ?? '';
-const currentSlug = match?.[2];
-const rest = match?.[3] ?? '';
+import { versionMenu } from '../doc-versions.mjs';
+
+const menu = versionMenu(versions, Astro.url.pathname);
 ---
-{match && (
+{menu && (
 	<label class="version-menu">
 		<span class="sr-only">Version</span>
-		<select onchange="location.href = this.value" aria-label="Version">
-			{versions.filter((v) => !v.alias).map((v) => (
-				<option value={`${prefix}/docs/${v.slug}/${v.pages.includes(rest.replace(/\/$/, '')) ? rest : ''}`} selected={v.slug === currentSlug || (v.current && versions.some((a) => a.alias && a.slug === currentSlug))}>
-					{v.label}
-				</option>
-			))}
+		<select class="version-select" autocomplete="off" aria-label="Version">
+			{!menu.selected && <option value="" selected disabled>Version</option>}
+			{menu.groups.map((group) =>
+				group.label ? (
+					<optgroup label={group.label}>
+						{group.options.map((o) => <option value={o.value} selected={o.selected}>{o.label}</option>)}
+					</optgroup>
+				) : (
+					group.options.map((o) => <option value={o.value} selected={o.selected}>{o.label}</option>)
+				),
+			)}
 		</select>
 	</label>
 )}
 <Default />
+
+<script>
+	// Navigate on choice. When the browser shows the page again from its cache (back button), show the version of the
+	// page again, not the one chosen before.
+	for (const select of document.querySelectorAll<HTMLSelectElement>('select.version-select')) {
+		select.addEventListener('change', () => {
+			if (select.value) location.href = select.value;
+		});
+	}
+	addEventListener('pageshow', () => {
+		for (const select of document.querySelectorAll<HTMLSelectElement>('select.version-select')) {
+			const option = [...select.options].find((o) => o.defaultSelected);
+			if (option) option.selected = true;
+		}
+	});
+</script>

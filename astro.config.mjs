@@ -27,7 +27,7 @@ export default defineConfig({
 			},
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/kasmin-org/kasmin' }],
 			customCss: ['./src/styles/kasmin.css'],
-			components: { ThemeSelect: './src/components/HeaderExtras.astro' },
+			components: { Banner: './src/components/Banner.astro', ThemeSelect: './src/components/HeaderExtras.astro', Sidebar: './src/components/Sidebar.astro' },
 			sidebar: [
 				{ label: 'Kasmin', translations: { de: 'Kasmin' }, items: [
 					{ slug: 'about' },
@@ -35,9 +35,10 @@ export default defineConfig({
 					{ slug: 'screenshots' },
 					{ slug: 'imprint' },
 				] },
-				...versions.filter((v) => !v.alias).map((v) => ({
-					label: `Documentation ${v.label}`,
-					translations: { de: `Dokumentation ${v.label}` },
+				// One group per exported version; src/components/Sidebar.astro shows only the one of the open page.
+				...versions.map((v) => ({
+					label: `Documentation ${v.slug}`,
+					translations: { de: `Dokumentation ${v.slug}` },
 					collapsed: !v.current,
 					items: [{ autogenerate: { directory: `docs/${v.slug}` } }],
 				})),
