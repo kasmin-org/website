@@ -78,6 +78,10 @@ jobs:
     if: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') }}
     needs: build
     runs-on: ubuntu-latest
+    # One deployment per target at a time (the 15-minute check runs in a concurrency group of its own).
+    concurrency:
+      group: deploy-${{ github.ref }}
+      cancel-in-progress: false
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
       url: ${{ github.ref == 'refs/heads/main' && 'https://www.kasmin.org' || 'https://www-dev.kasmin.org' }}
@@ -124,6 +128,7 @@ jobs:
           username: ${{ github.ref == 'refs/heads/main' && secrets.FTP_USERNAME || secrets.FTP_DEV_USERNAME }}
           password: ${{ github.ref == 'refs/heads/main' && secrets.FTP_PASSWORD || secrets.FTP_DEV_PASSWORD }}
           protocol: ftps
+          security: strict # check the certificate (the action's default "loose" does not)
           local-dir: ./dist/
           server-dir: ./
           dangerous-clean-slate: false
