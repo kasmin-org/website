@@ -144,3 +144,14 @@ test('an older version without getting started and portal keeps its administrati
 	const menu = docsSidebar({ slug: '0.43.1', pages: ['admin/installation', 'extra/notes', 'development/ci', 'readme'] });
 	assert.deepEqual(menu.map((g) => g.label ?? g.slug), ['Administration', 'Development', 'extra', 'docs/0.43.1/readme']);
 });
+
+test('data migration and import comes after getting started, its pages in the order of reading', () => {
+	const version = {
+		slug: '0.65.0',
+		pages: ['admin/import', 'data-migration/webling', 'data-migration/with-ai', 'data-migration/overview', 'getting-started/overview', 'portal/overview'],
+	};
+	const menu = docsSidebar(version);
+	assert.deepEqual(menu.map((g) => g.label), ['Getting started', 'Data migration and import', 'Portal', 'Administration']);
+	assert.equal(menu[1].translations.de, 'Datenmigration / Import');
+	assert.deepEqual(menu[1].items.map((i) => i.slug), ['overview', 'with-ai', 'webling'].map((p) => `docs/0.65.0/data-migration/${p}`));
+});
