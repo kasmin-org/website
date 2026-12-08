@@ -62,6 +62,7 @@ export const DOC_SECTIONS = [
 	{ dir: 'data-migration', label: 'Data migration and import', de: 'Datenmigration / Import', order: ['overview', 'with-ai', 'webling'] },
 	{ dir: 'portal', label: 'Portal', de: 'Portal', order: ['overview', 'login', 'my-data', 'children', 'registrations', 'forms', 'emergency-contacts', 'invoices', 'expenses', 'team', 'messages', 'privacy', 'public-forms'] },
 	{ dir: 'admin', label: 'Administration', de: 'Administration', order: [] },
+	{ dir: 'operations', label: 'Operations & technology', de: 'Betrieb & Technik', order: ['overview', 'installation', 'hosting', 'cron'] },
 	{ dir: 'development', label: 'Development', de: 'Entwicklung', order: [] },
 ];
 

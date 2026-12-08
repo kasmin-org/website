@@ -155,3 +155,14 @@ test('data migration and import comes after getting started, its pages in the or
 	assert.equal(menu[1].translations.de, 'Datenmigration / Import');
 	assert.deepEqual(menu[1].items.map((i) => i.slug), ['overview', 'with-ai', 'webling'].map((p) => `docs/0.65.0/data-migration/${p}`));
 });
+
+test('operations & technology comes after the administration, its pages in the order of reading', () => {
+	const version = {
+		slug: 'dev',
+		pages: ['admin/installation', 'operations/cron', 'operations/hosting', 'operations/installation', 'operations/overview', 'development/setup'],
+	};
+	const menu = docsSidebar(version);
+	assert.deepEqual(menu.map((g) => g.label), ['Administration', 'Operations & technology', 'Development']);
+	assert.equal(menu[1].translations.de, 'Betrieb & Technik');
+	assert.deepEqual(menu[1].items.map((i) => i.slug), ['overview', 'installation', 'hosting', 'cron'].map((p) => `docs/dev/operations/${p}`));
+});
