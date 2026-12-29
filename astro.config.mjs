@@ -12,7 +12,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Kasmin',
-			description: "Kids' Summer camp Admin – open-source management for children's summer camps.",
+			description: 'Free and simple management for every association.',
 			logo: { light: './src/assets/logo-light.svg', dark: './src/assets/logo-dark.svg', replacesTitle: true },
 			favicon: '/favicon.svg',
 			head: [
