@@ -1,0 +1,38 @@
+---
+// The search finds pages of one version only: the one of the open page, like the menu (outside the documentation the
+// newest release and the pages of the website itself). Without this, the same page of every published version came one
+// after the other, old ones first. Every page carries its version as a Pagefind filter; the script selects it.
+import Default from '@astrojs/starlight/components/Search.astro';
+import versions from '../versions.json';
+import { versionOfPath } from '../doc-versions.mjs';
+
+const version = versionOfPath(versions, Astro.url.pathname)?.slug;
+---
+
+<span hidden data-search-version={version} data-pagefind-filter={`version:${version}`}></span>
+<Default />
+
+<script>
+	// Starlight creates the search box itself and does not hand it out, so the filter is set the moment the box is
+	// created (its constructor stores the component in "_pfs"). If a new version of @pagefind/default-ui does that
+	// differently, the search still works, but finds the pages of all versions again.
+	const version = document.querySelector<HTMLElement>('[data-search-version]')?.dataset.searchVersion;
+	if (version && !import.meta.env.DEV) {
+		// @ts-expect-error — the package has no types.
+		import('@pagefind/default-ui').then(({ PagefindUI }) => {
+			Object.defineProperty(PagefindUI.prototype, '_pfs', {
+				configurable: true,
+				set(component) {
+					if (!component) return; // the constructor sets it to null first
+					Object.defineProperty(this, '_pfs', { value: component, writable: true });
+					this.triggerFilters({ version });
+				},
+			});
+		});
+	}
+</script>
+
+<style is:global>
+	/* The version is chosen in the version menu, not in the search. */
+	#starlight__search .pagefind-ui__filter-panel { display: none; }
+</style>
