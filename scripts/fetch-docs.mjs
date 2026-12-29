@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { exportPath, isImage, pageOf, rewriteLinks } from '../src/doc-links.mjs';
 import { minorOf, releasesToExport, versionSlug } from '../src/doc-versions.mjs';
 
 const repo = process.env.KASMIN_REPO ?? 'https://github.com/kasmin-org/kasmin.git';
@@ -35,25 +36,32 @@ fs.rmSync(outDe, { recursive: true, force: true });
 const versions = [];
 
 function exportDocs(ref, slug, label, { current = false, alias = false, release = true } = {}) {
-	const dir = path.join(out, slug);
-	fs.mkdirSync(dir, { recursive: true });
-	const files = git('ls-tree', '-r', '--name-only', ref, 'docs').split('\n').filter((f) => f.endsWith('.md'));
+	fs.mkdirSync(path.join(out, slug), { recursive: true });
+	const files = new Set(git('ls-tree', '-r', '--name-only', ref).split('\n'));
+	// Links to files outside the docs (CHANGELOG.md) lead to GitHub, in the same version.
+	const github = `https://github.com/kasmin-org/kasmin/{type}/${release ? ref : devBranch}`;
 	const pages = [];
 	for (const file of files) {
+		if (!file.startsWith('docs/')) continue;
+		const target = exportPath(file, slug);
+		if (isImage(file)) {
+			fs.mkdirSync(path.dirname(target), { recursive: true });
+			fs.writeFileSync(target, execFileSync('git', ['show', `${ref}:${file}`], { cwd: tmp, maxBuffer: 64 << 20 }));
+			continue;
+		}
+		const info = pageOf(file);
+		if (!info) continue;
+		const { german, page } = info;
 		let text = git('show', `${ref}:${file}`);
-		const german = file.startsWith('docs/de/');
-		const rel = file.replace(/^docs\/(de\/)?/, '').replace(/\.md$/, '');
 		const h1 = text.match(/^# (.+)$/m);
-		const title = h1 ? h1[1].trim() : path.basename(rel);
+		const title = h1 ? h1[1].trim() : path.basename(page);
 		text = text.replace(/^# .+\n+/m, '');
-		// Relative links to other Markdown files → Starlight routes.
-		text = text.replace(/\]\((?!https?:)([^)#]+)\.md(#[^)]*)?\)/g, (_, p, hash) => `](../${p.replace(/^\.\.\/\.\.\//, '')}/${hash ?? ''})`);
-		const target = path.join(german ? path.join(outDe, slug) : dir, `${rel}.md`);
+		text = rewriteLinks(text, { file, slug, files, github, missing: (link) => console.warn(`${ref}: ${file} links to ${link}, which does not exist`) });
 		fs.mkdirSync(path.dirname(target), { recursive: true });
 		// The slug keeps the dots of the version number; the page names in the repository are already lower case.
-		const pageSlug = `${german ? 'de/' : ''}docs/${slug}/${rel}`;
+		const pageSlug = `${german ? 'de/' : ''}docs/${slug}/${page}`;
 		fs.writeFileSync(target, `---\ntitle: ${JSON.stringify(title)}\nslug: ${JSON.stringify(pageSlug)}\n---\n\n${text}`);
-		if (!german) pages.push(rel);
+		if (!german) pages.push(page);
 	}
 	const version = release ? versionSlug(ref) : null;
 	versions.push({ slug, label, version, minor: version && minorOf(ref), ref, current, alias, pages });
