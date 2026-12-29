@@ -2,6 +2,7 @@
 // the dots of the version number (Starlight's slugger would drop them), in English and German, and the version menu of
 // each page selects exactly the version of its address. Run by the CI after the build: node scripts/check-dist.mjs
 import fs from 'node:fs';
+import { landingPage } from '../src/doc-versions.mjs';
 import versions from '../src/versions.json' with { type: 'json' };
 
 const errors = [];
@@ -9,7 +10,7 @@ const selectedLabels = (html) =>
 	[...(html.match(/<select class="version-select"[\s\S]*?<\/select>/)?.[0] ?? '').matchAll(/<option[^>]*\bselected\b[^>]*>([^<]*)<\/option>/g)].map((m) => m[1].trim());
 const newest = versions.find((v) => v.current);
 for (const v of versions) {
-	const page = v.pages.includes('admin/installation') ? 'admin/installation' : v.pages[0];
+	const page = landingPage(v);
 	if (!page) continue;
 	// The menu entry of a version: the newest release under its own number is the "latest" entry.
 	const expected = v.alias ? newest.label : v.label;
