@@ -6,8 +6,10 @@ Kids' Summer camp Admin. Built with [Astro Starlight](https://starlight.astro.bu
 - `src/content/docs/` – pages (English at the root, German in `de/`)
 - `scripts/fetch-docs.mjs` – exports the documentation from the `docs/` folder of the kasmin repository and writes
   `src/versions.json` for the version menu in the header, the docs menu and the redirects (see below)
-- `src/doc-versions.mjs` – which releases are exported, the version menu, the docs menu and the redirects; unit tests
-  in `tests/` (`npm test`), and `npm run check:dist` checks the built site
+- `src/doc-versions.mjs` – which releases are exported, the version menu, the docs menu and the redirects;
+  `src/docs-moved.mjs` – former page → new page; `src/doc-links.mjs` – links in the Markdown files → addresses here.
+  Unit tests in `tests/` (`npm test`); `npm run check:dist` checks the built site, `npm run check:links` reports links
+  and anchors that lead nowhere
 - `npm run build` – export docs and build the site into `dist/`
 - Deployment: GitHub Actions builds every push and pull request and uploads via FTPS (one FTP user per target):
   `main` → https://www.kasmin.org (production), `develop` → https://www-dev.kasmin.org (development, not indexed).
@@ -26,10 +28,17 @@ Kids' Summer camp Admin. Built with [Astro Starlight](https://starlight.astro.bu
   - the version menu selects exactly the version in the address (`latest` and the newest release under its number
     select "… (latest)"), lists every exported release newest first, grouped by ten minor versions, `development`
     last, and keeps the page when switching;
-  - the docs menu of a version lists its sections in a fixed order – *Getting started* / *Erste Schritte*, *Portal*,
-    *Administration*, *Development* / *Entwicklung* – and the pages of the first two in the order of reading
-    (`DOC_SECTIONS` in `src/doc-versions.mjs`; pages not listed there follow alphabetically, older versions simply
-    have fewer sections).
+  - a page that moved (0.66 sorted the docs into ten areas): in the versions that have it only under the new address, the
+    former one is redirected, and the version menu finds the page on both sides of the move. **When a page of the docs is
+    renamed, moved or merged into another one, add a line to `MOVED` in `src/docs-moved.mjs`;**
+  - between a release and the next build of this site, the help links of the new version lead to `latest`, and a page that
+    `latest` does not have yet to `dev`. Kasmin checks one such link when it updates the demos (`deploy-demo.yml`), so
+    after a restructuring of the docs this site has to be deployed **before** the release;
+  - the docs menu of a version lists its sections in a fixed order – *Getting started*, *Installation*, *People*, *Events*,
+    *Money*, *Accounting*, *Communication*, *Administration*, *Portal*, *API*, *Development*; versions before 0.66 have
+    *Data migration and import*, *Portal*, *Administration*, *Operations & technology* instead – and the pages in the
+    order of reading (`DOC_SECTIONS` in `src/doc-versions.mjs`; pages not listed there follow alphabetically);
+  - the search finds the pages of the version of the open page only (`src/components/Search.astro`).
 - Trying a change of the documentation before it is on `develop`: export from a local repository with only the branch
   (and the tags) you need, e.g. `git init --bare /tmp/docs.git && git push /tmp/docs.git <branch>:refs/heads/develop v0.47.2`, then
   `KASMIN_REPO=/tmp/docs.git npm run build` (a few versions build in under a minute).

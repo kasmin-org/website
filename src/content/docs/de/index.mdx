@@ -1,14 +1,14 @@
 ---
 title: Kasmin
-description: "Kids' Summer camp Admin – Open-Source-Vereinsverwaltung für Vereine mit Veranstaltungen, besonders Kinder- und Jugendlager."
+description: "Kasmin – die freie, einfache Vereinsverwaltung: Mitglieder, Veranstaltungen, Rechnungen, Buchhaltung und Mails. Für jeden Verein, auch für Ferienlager."
 template: splash
 hero:
-  tagline: "Kids' Summer camp Admin – Open-Source-Vereinsverwaltung für Vereine mit Veranstaltungen, besonders Kinder- und Jugendlager: Personen und Mitgliedschaften, Anmeldungen, Wartelisten, Sicherheitsblätter, Rechnungen, Buchhaltung und Aussendungen, mit starkem Fokus auf Automatisierung."
+  tagline: "Die freie, einfache Vereinsverwaltung für jeden Verein: Mitglieder, Veranstaltungen, Rechnungen, Buchhaltung und Mails an einem Ort. Für Sportverein, Musikverein, Elternverein, Kleingartenverein – und für Ferienlager."
   image:
     file: ../../../assets/logo-light.svg
   actions:
     - text: Dokumentation
-      link: /de/docs/dev/admin/installation/
+      link: /de/docs/latest/getting-started/overview/
       icon: right-arrow
     - text: GitHub
       link: https://github.com/kasmin-org/kasmin
@@ -26,36 +26,35 @@ Echtbetrieb eignet, ist spätestens für Jänner 2027 geplant; ab welcher Versio
 </Aside>
 
 <CardGrid stagger>
-	<Card title="Erziehungsberechtigte und Kinder" icon="seti:folder">
-		Eine erziehungsberechtigte Person je Kind meldet es an, zahlt und pflegt seine Daten und das Sicherheitsblatt; weitere
-		Personen sind Notfallkontakte. Geschwister mit derselben erziehungsberechtigten Person bekommen den
-		Geschwisterrabatt. Vereine ohne Kinder schalten das ab.
+	<Card title="Mitglieder und Gruppen" icon="open-book">
+		Wer ist Mitglied, seit wann und in welcher Gruppe? Mitgliedsbeiträge werden auf Wunsch von selbst verrechnet. Eigene
+		Felder wie Mitgliedsnummer oder Führerschein legen Sie selbst an.
 	</Card>
-	<Card title="Mitglieder und ihre Daten" icon="open-book">
-		Mitgliedschaften mit Beitrittsgebühr und Jahresbeiträgen, eigene Stammdatenfelder wie die Mitgliedsnummer, ein
-		Newsletter mit An- und Abmeldung, Rollen über Gruppen. Jede Person mit bestätigter E-Mail-Adresse pflegt ihre
-		eigenen Daten.
+	<Card title="Veranstaltungen und Anmeldung" icon="list-format">
+		Vom Vereinsabend bis zum Kurs: Anmeldung im Internet, begrenzte Plätze, Warteliste, Teilnehmerlisten zum Ausdrucken
+		und ein Kalender für Ihre Website.
 	</Card>
-	<Card title="Anmelden ohne Passwort" icon="approve-check">
-		Einmal-Anmeldelinks und Codes per E-Mail. Administrative Rollen nutzen zusätzlich einen zweiten Faktor.
+	<Card title="Rechnungen und Zahlungen" icon="seti:folder">
+		Beiträge und Teilnahmegebühren verrechnen, Kontoauszüge einlesen, Zahlungen zuordnen, freundlich erinnern.
 	</Card>
-	<Card title="Anmeldungen und Warteliste" icon="list-format">
-		Plätze und Altersgrenzen je Rolle, automatische Warteliste mit sichtbarer Position, Reserveplätze für besondere Fälle.
+	<Card title="Buchhaltung, wenn Sie wollen" icon="document">
+		Rechnungen und Zahlungen buchen sich selbst, dazu Auslagen des Teams, Kostenstellen und der Jahresabschluss für die
+		Generalversammlung. Wer sie nicht braucht, lässt sie ausgeschaltet.
 	</Card>
-	<Card title="Sicherheitsblatt" icon="warning">
-		Frei konfigurierbar, einmal im Jahr mit einem Klick bestätigt statt neu ausgefüllt, verschlüsselt und nur für
-		wenige Personen sichtbar.
+	<Card title="Mails an die Richtigen" icon="email">
+		Einladungen, Informationen und Newsletter an alle, an eine Gruppe oder an die Teilnehmenden einer Veranstaltung, mit
+		Vorlagen, die Sie anpassen.
 	</Card>
-	<Card title="Automatisierung und API" icon="setting">
-		Rechnungen mit Geschwisterrabatt, Aussendungen und Erinnerungen, die von selbst laufen – mit Vorschau und
-		Freigabe. Alles auch per REST-API und MCP für KI-Assistenten.
+	<Card title="Kinder und Ferienlager" icon="warning">
+		Erziehungsberechtigte melden ihre Kinder selbst an und füllen Gesundheitsangaben einmal aus; diese sind verschlüsselt und nur
+		für wenige sichtbar. Dazu Zimmer, Gruppen, Geschwisterrabatt und Raten. Vereine ohne Kinder sehen davon nichts.
 	</Card>
-	<Card title="Buchhaltung mit Fonds" icon="document">
-		Doppelte Buchhaltung eingebaut: Rechnungen und Zahlungen buchen sich selbst, Kostenstellen je Projekt, Fonds, die
-		Ergebnisse über die Jahre aufbewahren, Umlage der Verwaltung, Auslagen mit SEPA-Auszahlung, Berichte.
+	<Card title="Auch mit KI-Assistenten" icon="setting">
+		Auf Wunsch helfen KI-Assistenten über eine sichere Schnittstelle mit, zum Beispiel beim Schreiben von Vorlagen. Mails
+		kann eine Person vor dem Versand freigeben.
 	</Card>
-	<Card title="Läuft überall" icon="laptop">
-		PHP und MariaDB/MySQL auf normalem Webhosting (Installation mit einer Datei) oder als Docker-Image. Freie
-		Software unter der AGPL-3.0.
+	<Card title="Läuft auf Ihrem Webspace" icon="laptop">
+		Installiert mit einer Datei auf normalem Webhosting, ganz ohne Kommandozeile, oder mit Docker. Ihre Daten bleiben bei
+		Ihnen. Freie Software unter der AGPL-3.0.
 	</Card>
 </CardGrid>

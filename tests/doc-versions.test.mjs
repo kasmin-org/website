@@ -2,6 +2,7 @@
 // redirects. Run with `npm test` (also in the CI before the build).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { equivalentPage, MOVED } from '../src/docs-moved.mjs';
 import { docsSidebar, htaccessRules, parseDocsPath, releasesToExport, versionMenu, versionOfPath, versionSlug } from '../src/doc-versions.mjs';
 
 const tags = ['v0.44.0', 'v0.43.1', 'v0.43.0', 'v0.42.0', 'v0.4.0', 'v0.44.1', 'v0.41.2', 'v0.41.1', 'v0.41.0', 'v1.0.0-rc1', 'latest'];
@@ -91,26 +92,46 @@ test('the sidebar shows the version of the address, else the newest release', ()
 	assert.equal(versionOfPath(versions, '/about/').slug, 'latest');
 });
 
+/** Apache in small: the target of the first rule that matches and whose conditions (-d, !-d) hold, for the given folders. */
+function apache(rules, folders) {
+	const fill = (text, match) => text.replace(/\$(\d)/g, (_, n) => match[Number(n)] ?? '');
+	const isFolder = (path) => [...folders].some((f) => f === path || f.startsWith(`${path}/`));
+	return (path) => {
+		let conditions = [];
+		for (const line of rules.split('\n')) {
+			const cond = /^RewriteCond %\{DOCUMENT_ROOT\}\/(\S+) (!?)-d$/.exec(line);
+			if (cond) conditions.push(cond);
+			const rule = /^RewriteRule (\S+) (\S+) /.exec(line);
+			if (!rule) continue;
+			const match = new RegExp(rule[1]).exec(path);
+			const holds = match && conditions.every(([, folder, not]) => isFolder(fill(folder, match)) !== (not === '!'));
+			conditions = [];
+			if (holds) return fill(rule[2], match);
+		}
+		return null;
+	};
+}
+/** Every page folder of the given versions, in both languages. */
+const foldersOf = (versions) => new Set(versions.flatMap((v) => v.pages.flatMap((p) => [`docs/${v.slug}/${p}`, `de/docs/${v.slug}/${p}`])));
+/** Follows the redirects to the final address; null if there is no page. */
+const follow = (redirect, folders, path) => {
+	for (let i = 0; i < 6; i++) {
+		if (folders.has(path.replace(/\/$/, ''))) return path;
+		const next = redirect(path);
+		if (next === null) return null;
+		path = next.slice(1);
+	}
+	throw new Error(`too many redirects: ${path}`);
+};
+
 test('redirects: minor with and without the dot → newest exported patch; then patch → minor; then latest', () => {
-	const rules = htaccessRules(versionsFor(releasesToExport(tags, 2)));
+	const exported = versionsFor(releasesToExport(tags, 2));
+	const rules = htaccessRules(exported);
 	assert.match(rules, /^RewriteRule \^\(\(\?:de\/\)\?docs\/\)0\\\.\?43\(\?:\/\(\.\*\)\)\?\$ \/\$10\.43\.1\/\$2 \[R=302,L\]$/m);
 	assert.match(rules, /0\\\.\?41\(.*\/\$10\.41\.2\//);
 	assert.match(rules, /0\\\.\?4\(.*\/\$10\.4\.0\//);
 	assert.equal((rules.match(/^RewriteRule .*0\\\.\?44\(/gm) ?? []).length, 1, 'one rule per minor version');
-	// Simulate Apache: the first matching rule wins (conditions: no folder for that version).
-	const folders = new Set(['0.44.1', '0.44.0', '0.43.1', '0.43.0', '0.42.0', '0.41.2', '0.4.0', 'latest', 'dev']);
-	const redirect = (path) => {
-		const lines = rules.split('\n');
-		for (let i = 0; i < lines.length; i++) {
-			const m = /^RewriteRule (\S+) (\S+) /.exec(lines[i]);
-			if (!m) continue;
-			const match = new RegExp(m[1]).exec(path);
-			if (!match) continue;
-			if (lines[i - 1]?.startsWith('RewriteCond') && folders.has(match[2])) continue;
-			return m[2].replace(/\$(\d)/g, (_, n) => match[Number(n)] ?? '');
-		}
-		return null;
-	};
+	const redirect = apache(rules, foldersOf(exported));
 	assert.equal(redirect('docs/0.43/admin/accounting/'), '/docs/0.43.1/admin/accounting/');
 	assert.equal(redirect('docs/043/admin/accounting/'), '/docs/0.43.1/admin/accounting/');
 	assert.equal(redirect('de/docs/0.43/admin/accounting/'), '/de/docs/0.43.1/admin/accounting/');
@@ -122,6 +143,62 @@ test('redirects: minor with and without the dot → newest exported patch; then 
 	assert.equal(redirect('docs/0.47/admin/x/'), '/docs/latest/admin/x/', 'not published yet → latest');
 	assert.equal(redirect('docs/latest/admin/x/'), null);
 	assert.equal(redirect('docs/dev/admin/x/'), null);
+});
+
+// The docs before and after 0.66 sorted them anew.
+const before = ['admin/accounting', 'admin/installation', 'admin/invoices', 'admin/mail', 'admin/event-memberships', 'admin/memberships', 'getting-started/overview', 'getting-started/docker', 'portal/overview'];
+const after = [...new Set(Object.values(MOVED)), 'getting-started/overview', 'portal/overview', 'people/people'];
+const entry = (slug, version, pages, extra = {}) => ({ slug, label: version ?? 'development', version, minor: version?.replace(/\.\d+$/, '') ?? null, current: false, alias: false, pages, ...extra });
+const released = [
+	entry('latest', '0.66.0', after, { label: '0.66.0 (latest)', current: true }),
+	entry('0.66.0', '0.66.0', after, { alias: true }),
+	entry('0.65.7', '0.65.7', before),
+	entry('dev', null, after),
+];
+
+test('redirects: a moved page leads to its new address in the versions that have it there, older versions keep theirs', () => {
+	const folders = foldersOf(released);
+	const redirect = apache(htaccessRules(released), folders);
+	for (const [from, to] of Object.entries(MOVED)) {
+		assert.equal(redirect(`docs/latest/${from}/`), `/docs/latest/${to}/`);
+		assert.equal(redirect(`de/docs/latest/${from}`), `/de/docs/latest/${to}/`);
+		assert.equal(redirect(`docs/dev/${from}/`), `/docs/dev/${to}/`);
+		assert.equal(redirect(`docs/0.66/${from}/`), `/docs/0.66.0/${from}/`);
+		assert.equal(redirect(`docs/0.66.0/${from}/`), `/docs/0.66.0/${to}/`);
+	}
+	for (const page of before) assert.equal(redirect(`docs/0.65.7/${page}/`), null, 'served as before');
+	for (const page of after) assert.equal(redirect(`docs/latest/${page}/`), null, 'served');
+	assert.equal(redirect('docs/latest/admin/nothing/'), null);
+});
+
+test('redirects: help links of a release whose docs are not built yet reach its new pages in dev', () => {
+	const site = [entry('latest', '0.65.7', before, { current: true }), entry('0.65.7', '0.65.7', before, { alias: true }), entry('dev', null, after)];
+	const folders = foldersOf(site);
+	const redirect = apache(htaccessRules(site), folders);
+	assert.equal(follow(redirect, folders, 'docs/0.66.0/administration/system/'), 'docs/dev/administration/system/');
+	assert.equal(follow(redirect, folders, 'de/docs/0.66.0/people/people/'), 'de/docs/dev/people/people/');
+	assert.equal(follow(redirect, folders, 'docs/0.66.0/portal/overview/'), 'docs/latest/portal/overview/');
+	assert.equal(redirect('docs/latest/admin/accounting/'), null, 'the old pages of latest stay');
+	assert.equal(redirect('docs/dev/admin/accounting/'), '/docs/dev/accounting/do-i-need-it/');
+});
+
+test('redirects: an address without a page leads to the page to start with', () => {
+	const site = [...released, entry('0.43.1', '0.43.1', ['admin/installation'])];
+	const folders = foldersOf(site);
+	const redirect = apache(htaccessRules(site), folders);
+	assert.equal(follow(redirect, folders, 'docs'), 'docs/latest/getting-started/overview/');
+	assert.equal(follow(redirect, folders, 'de/docs/'), 'de/docs/latest/getting-started/overview/');
+	assert.equal(follow(redirect, folders, 'docs/dev/'), 'docs/dev/getting-started/overview/');
+	assert.equal(follow(redirect, folders, 'docs/043'), 'docs/0.43.1/admin/installation/');
+});
+
+test('the version menu keeps the page across the move', () => {
+	const target = (path, label) => versionMenu(released, path).groups.flatMap((g) => g.options).find((o) => o.label === label).value;
+	assert.equal(target('/docs/0.65.7/admin/mail/', '0.66.0 (latest)'), '/docs/latest/communication/mail/');
+	assert.equal(target('/de/docs/latest/people/memberships/', '0.65.7'), '/de/docs/0.65.7/admin/memberships/');
+	assert.equal(target('/docs/latest/accounting/bookings/', '0.65.7'), '/docs/0.65.7/admin/accounting/', 'a new page → the page of its subject');
+	assert.equal(target('/docs/latest/events/lists/', '0.65.7'), '/docs/0.65.7/admin/installation/', 'nothing similar → the page to start with');
+	assert.equal(equivalentPage(after, 'nothing/at-all'), null);
 });
 
 test('the docs menu shows getting started first, then the portal, the administration and the development', () => {
@@ -165,4 +242,20 @@ test('operations & technology comes after the administration, its pages in the o
 	assert.deepEqual(menu.map((g) => g.label), ['Administration', 'Operations & technology', 'Development']);
 	assert.equal(menu[1].translations.de, 'Betrieb & Technik');
 	assert.deepEqual(menu[1].items.map((i) => i.slug), ['overview', 'installation', 'hosting', 'cron'].map((p) => `docs/dev/operations/${p}`));
+});
+
+test('the ten areas since 0.66: in their order, closed, the pages for technicians as a group of the installation', () => {
+	const menu = docsSidebar({
+		slug: 'latest',
+		pages: ['accounting/bookings', 'accounting/do-i-need-it', 'administration/roles', 'api/ai-assistants', 'api/rest', 'communication/mail', 'development/ci',
+			'events/events', 'getting-started/first-setup', 'getting-started/overview', 'installation/backup', 'installation/overview',
+			'installation/technical/overview', 'installation/technical/database', 'installation/technical/requirements', 'money/invoices', 'people/groups', 'people/people', 'portal/overview'],
+	});
+	assert.deepEqual(menu.map((g) => g.label), ['Getting started', 'Installation', 'People', 'Events', 'Money', 'Accounting', 'Communication', 'Administration', 'Portal', 'API', 'Development']);
+	assert.ok(menu.every((g) => g.collapsed === true && g.translations.de));
+	const [overview, backup, technical] = menu[1].items;
+	assert.deepEqual([overview.slug, backup.slug], ['docs/latest/installation/overview', 'docs/latest/installation/backup']);
+	assert.equal(technical.translations.de, 'Für Techniker:innen');
+	assert.deepEqual(technical.items.map((i) => i.slug), ['overview', 'requirements', 'database'].map((p) => `docs/latest/installation/technical/${p}`));
+	assert.deepEqual(menu[2].items.map((i) => i.slug), ['docs/latest/people/people', 'docs/latest/people/groups']);
 });

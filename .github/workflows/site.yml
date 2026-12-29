@@ -62,6 +62,8 @@ jobs:
           SITE_URL: ${{ github.ref == 'refs/heads/develop' && 'https://www-dev.kasmin.org' || 'https://www.kasmin.org' }}
       - name: Every version under its own address, with the right version selected
         run: npm run check:dist
+      - name: Links and anchors that lead nowhere (only a report)
+        run: npm run check:links
       - name: Note which release the site was built from
         run: |
           jq -n --arg release "$(jq -r '[.[] | select(.current)][0].ref // empty' src/versions.json)" --arg built "$(date -u +%FT%TZ)" '{release: $release, built: $built}' > dist/build-info.json
